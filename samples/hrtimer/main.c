@@ -28,7 +28,7 @@ int callback(void *priv)
     static int count;
 
     count++;
-    uk_pr_info(">>> CALLBACK INVOKED (%d) <<<\n", count);
+    uk_pr_info(">>> CALLBACK INVOKED (%d - %lu) <<<\n", count, timer.expires);
 
     if (count <= 18) {
         resched(50 * MSEC);
@@ -42,21 +42,14 @@ int main(int argc, char **argv)
     (void) argc;
     (void) argv;
 
-    uk_hrtimer_queue_init();
-
     unsigned long start = ukplat_monotonic_clock();
     uk_hrtimer_init(&timer, callback, NULL);
     timer.expires = start;
-
     resched(100 * MSEC);
 
-    do {
-        if (uk_hrtimer_is_pending()) {
-            uk_hrtimer_run_functions();
-        } else {
-            usleep(1000);
-        }
-    } while (ukplat_monotonic_clock() - start < 2*SEC);
+    sleep(2);
 
-	return 0;
+    unsigned long end = ukplat_monotonic_clock();
+    uk_pr_info("hrtimer done in %dms\n", (end - start) / 1000000);
+    return 0;
 }
