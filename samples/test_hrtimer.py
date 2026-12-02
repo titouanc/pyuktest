@@ -9,15 +9,21 @@ def test_highres_timer():
     last_ts = None
     with platform.run(image=image) as machine:
         # Wait for application to complete
-        for i in range(1, 20):
+        for i in range(40):
             machine.console.expect(
                 r"\[\s*(?P<sys_ts>\d+\.\d+)\][^\n]+"
-                rf">>> CALLBACK INVOKED \({i} - (?P<ts>\d+)\) <<<"
+                rf">>> CALLBACK INVOKED \({40-i-1} - (?P<ts>\d+)\) "
+                r"main is (?P<main>running|sleeping) <<<"
             )
 
             m = machine.console.match
             assert m is not None
             ts = int(m["ts"])
+
+            if i < 20:
+                assert m["main"] == "sleeping"
+            elif i > 20:
+                assert m["main"] == "running"
 
             if last_ts is not None:
                 dt = ts - last_ts
