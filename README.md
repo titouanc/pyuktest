@@ -2,9 +2,12 @@
 
 pyuktest is an experimental runtime-testing infrastructure for Unikraft and Xen.
 
-It builds a Unikraft application for a given platform, boots it in QEMU and
-gives you its console (a [pexpect](https://pexpect.readthedocs.io/) object) to
-check its output. It is particularly useful with [pytest](https://pytest.org/).
+It builds a Unikraft application for a given platform, boots it in QEMU
+(directly, or as a Xen domain) and gives you its console (a
+[pexpect](https://pexpect.readthedocs.io/) object) to check its output. While
+the machine runs, tests can also read and write its physical memory, and read
+the Unikraft tracepoints it recorded. It is particularly useful with
+[pytest](https://pytest.org/).
 
 ## Platforms
 
@@ -28,6 +31,16 @@ environment variables:
 
 (Note: thanks to pytest-dotenv, these variables can be set locally in a .env file)
 
+Platforms also take a `defconfig` list of Kconfig lines, added to every
+application they build, e.g. `XenHyperlaunch(defconfig=["CONFIG_LIBXENEMGCONS=y"])`.
+Other notable settings are:
+
+| Platform         | Settings                                                                    |
+|------------------|-----------------------------------------------------------------------------|
+| all              | `build_dir`, `unikraft`, `libs_dir`, `cross_compile`, `jobs`, `qemu`, `memory_mb`, `cpus` |
+| `QemuAarch64`    | `bootargs`                                                                  |
+| `XenHyperlaunch` | `xen`, `xen_bootargs`, `domu_memory_mb`, `domu_cpus`, `domu_bootargs`, `dom0_memory_mb`, `dom0_bootargs`, `dts_fragment` |
+
 ## Image
 
 An `Image` is one or several related binaries that correspond to a bootable system.
@@ -38,10 +51,49 @@ It consists of:
 * An *optional* device tree blob
 * An *optional* debug-enabled ELF file of the kernel (used for debugging purposes)
 
+`platform.build(app)` returns an `Image`, but one can also be created directly
+from existing binaries, to boot something that pyuktest does not build, such as
+another unikernel:
+
+```python
+from pathlib import Path
+from uktest.image import Image
+
+zephyr = Image(kernel=Path("path/to/zephyr/zephyr.bin"))
+with XenHyperlaunch().run(domus=[zephyr]) as machine:
+    machine.console.expect(r"\*\*\* Booting Zephyr OS")
+```
+
 ## Applications
 
-An `Application` represents a configured Unikraft application.
-`Application.from_dir(path)` reads the `defconfig` file in `path`, if there is one.
+An `Application` represents a configured Unikraft application: its source
+directory (the one with `Makefile.uk`), Kconfig lines (`defconfig`) and
+external libraries (`libs`, either paths or names looked up in `UK_LIBS`).
+
+`Application.from_dir(path)` uses an existing application directory, and reads
+the `defconfig` file in `path`, if there is one.
+
+`Application.simple(source_code, defconfig=..., libs=...)` creates an
+application made of a single C file given inline, which is handy for small
+tests. Its directory is generated in `<UKTEST_BUILD_DIR>/src/`, named after the
+source code:
+
+```python
+HELLO_WORLD = Application.simple(
+    defconfig=["CONFIG_LIBUKCONSOLE=y"],
+    source_code="""
+    #include <stdio.h>
+    int main(int argc, char **argv)
+    {
+        printf("Hello Unikraft world!\\n");
+        return 0;
+    }
+    """,
+)
+```
+
+(Note: in a Python string, write `\\n` for C's `\n`, or use a raw string.)
+
 `with_extra()` returns a copy with more Kconfig lines or libraries, so one
 application can be built in several configurations:
 
@@ -71,6 +123,9 @@ with platform.run(image=image) as machine:
     machine.console.expect("Hello Unikraft world!")
 ```
 
+`machine.console` waits at most `console_timeout` seconds (2.5 by default, an
+argument of `run()`) for each `expect()`.
+
 ### Xen dom0less
 
 Each image in `domus` is started by Xen as its own domain, with a vpl011
@@ -89,6 +144,9 @@ with platform.run(domus=[image, image]) as machine:
     machine.console.expect("Hello Unikraft world!")
     machine.console.expect("Hello Unikraft world!")
 ```
+
+`platform.run(image=image)` is a shortcut for a single domU, so that the same
+test can run on both `QemuAarch64` and `XenHyperlaunch`.
 
 ### Xen with a Linux dom0
 
@@ -143,13 +201,17 @@ machine, indexed by physical address. This can be used, for example, to write
 into a shared memory region while the domains are running:
 
 ```python
-with platform.run(domus=[image, image]) as machine:
+with platform.run(domus=[image]) as machine:
     machine.memory.strcpy(0x40000000, "Hello from pytest!")
     data = machine.memory[0x40000000:0x40000012]
 ```
 
+`memcpy(addr, data)` writes bytes, and single addresses read or write one byte.
 See [samples/test_shmem.py](samples/test_shmem.py) for a complete test sharing
-memory between 2 domUs and pytest.
+memory between a domU and pytest.
+
+`machine.device_tree` returns the device tree the machine boots with, as
+device tree source (for Xen: the host one, with the generated `/chosen` node).
 
 ### Tracepoints
 
@@ -197,10 +259,15 @@ The [samples](samples) directory contains Unikraft applications and the tests
 using them. Run them from the repository root with:
 
 ```sh
-pytest samples/
+uv run pytest samples/
 ```
 
-| Test file                                  | What it covers                                              |
-|--------------------------------------------|-------------------------------------------------------------|
-| [test_console.py](samples/test_console.py) | Hello world on QEMU, Xen dom0less, Linux dom0, passthrough  |
-| [test_shmem.py](samples/test_shmem.py)     | Static shared memory between 2 domUs, written to by pytest  |
+Some tests need files that are not in this repository (a Linux dom0 image) at
+hard-coded paths: adapt them, or deselect them with `-k`.
+
+| Test file                                        | What it covers                                                   |
+|--------------------------------------------------|------------------------------------------------------------------|
+| [test_console.py](samples/test_console.py)       | Inline hello world on QEMU, Xen dom0less, Linux dom0, passthrough |
+| [test_shmem.py](samples/test_shmem.py)           | Xen static shared memory, written to by pytest, sealed or not    |
+| [test_tracepoint.py](samples/test_tracepoint.py) | Reading tracepoints, on QEMU and Xen                             |
+| [test_hrtimer.py](samples/test_hrtimer.py)       | High-resolution timer callbacks in a Xen domU                    |
