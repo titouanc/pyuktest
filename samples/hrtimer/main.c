@@ -4,7 +4,7 @@
 #include <uk/plat/time.h>
 
 #define TIMER_PERIOD 50000000  /* 50ms */
-volatile static int counter;
+
 static bool main_is_sleeping;
 
 static struct uk_hrtimer timer;
@@ -21,20 +21,18 @@ static inline void resched(unsigned long delay)
     }
 }
 
-int callback(void *priv)
+void callback(void *priv)
 {
-    (void) priv;
+    int *counter = (int *) priv;
 
-    counter--;
+    (*counter)--;
 
     uk_pr_info(">>> CALLBACK INVOKED (%d - %lu) main is %s <<<\n",
-               counter, timer.expires, main_is_sleeping ? "sleeping" : "running");
+               *counter, timer.expires, main_is_sleeping ? "sleeping" : "running");
 
-    if (counter > 0) {
+    if (*counter > 0) {
         resched(TIMER_PERIOD);
     }
-
-    return 0;
 }
 
 int main(int argc, char **argv)
@@ -42,10 +40,11 @@ int main(int argc, char **argv)
     (void) argc;
     (void) argv;
 
-    unsigned long start = ukplat_monotonic_clock();
-    uk_hrtimer_init(&timer, callback, NULL);
+    volatile int counter = 40;
 
-    counter = 40;
+    unsigned long start = ukplat_monotonic_clock();
+    uk_hrtimer_init(&timer, callback, &counter);
+
     resched(TIMER_PERIOD);
 
     main_is_sleeping = true;
