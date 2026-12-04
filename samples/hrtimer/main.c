@@ -11,12 +11,11 @@ static struct uk_hrtimer timer;
 
 static inline void resched(unsigned long delay)
 {
-    if (timer.expires == __NSEC_MAX) {
-        timer.expires = ukplat_monotonic_clock();
-    }
-    timer.expires += delay;
+    __nsec expires = (timer.expires == __NSEC_MAX)
+                   ? ukplat_monotonic_clock()
+                   : timer.expires;
 
-    if (uk_hrtimer_start(&timer)) {
+    if (uk_hrtimer_start(&timer, expires + delay)) {
         uk_pr_err("Unable to start timer");
     }
 }
