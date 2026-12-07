@@ -214,7 +214,7 @@ class QemuArm64Platform(UnikraftMakePlatform):
             "-machine",
             f"virt,virtualization={virtualization},gic-version=3",
             "-cpu",
-            "cortex-a72",
+            "max",
             "-smp",
             str(self.cpus),
             "-m",
