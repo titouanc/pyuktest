@@ -15,10 +15,10 @@ APP = Application.simple(
     source_code="""
     #include <stdio.h>
     int main(int argc, char **argv)
-    {{
+    {
         printf("=== ALL TESTS PASSED ===\\n");
         return 0;
-    }}
+    }
     """,
 )
 
