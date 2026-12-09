@@ -12,7 +12,7 @@ def test_highres_timer():
         for i in range(40):
             machine.console.expect(
                 r"\[\s*(?P<sys_ts>\d+\.\d+)\][^\n]+"
-                rf">>> CALLBACK INVOKED \({40-i-1} - (?P<ts>\d+)\) "
+                rf">>> CALLBACK INVOKED \({40 - i - 1} - (?P<ts>\d+)\) "
                 r"main is (?P<main>running|sleeping) <<<"
             )
 

@@ -23,16 +23,20 @@ APP = Application.simple(
 )
 
 
-@pytest.mark.parametrize("platform", [
-    QemuAarch64(defconfig=["CONFIG_LIBUKRANDOM=y"]),
-    XenHyperlaunch(defconfig=["CONFIG_LIBXENEMGCONS=y"]),
-], ids=["kvm", "xen"])
+@pytest.mark.parametrize(
+    "platform",
+    [
+        QemuAarch64(defconfig=["CONFIG_LIBUKRANDOM=y"]),
+        XenHyperlaunch(defconfig=["CONFIG_LIBXENEMGCONS=y"]),
+    ],
+    ids=["kvm", "xen"],
+)
 def test_uktest(platform):
     with platform.run(image=platform.build(APP)) as machine:
         EXPECTED = [
             "=== ALL TESTS PASSED ===",
             r"(expected `[^`]+` to be [^\.]+) \.* ?\[ FAILED \]",
-            r"CRIT: (.+) Assertion failure: (.+)\n"
+            r"CRIT: (.+) Assertion failure: (.+)\n",
         ]
         while (r := machine.console.expect(EXPECTED)) > 0:
             match r:

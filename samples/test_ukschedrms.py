@@ -20,10 +20,14 @@ APP = Application.simple(
 )
 
 
-@pytest.mark.parametrize("platform", [
-    QemuAarch64(),
-    XenHyperlaunch(defconfig=["CONFIG_LIBXENEMGCONS=y"]),
-], ids=["kvm", "xen"])
+@pytest.mark.parametrize(
+    "platform",
+    [
+        QemuAarch64(),
+        XenHyperlaunch(defconfig=["CONFIG_LIBXENEMGCONS=y"]),
+    ],
+    ids=["kvm", "xen"],
+)
 def test_schedrms(platform):
     with platform.run(image=platform.build(APP)) as machine:
         machine.console.expect("=== DONE ===")
