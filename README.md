@@ -37,7 +37,7 @@ Other notable settings are:
 
 | Platform         | Settings                                                                    |
 |------------------|-----------------------------------------------------------------------------|
-| all              | `build_dir`, `unikraft`, `libs_dir`, `cross_compile`, `jobs`, `qemu`, `memory_mb`, `cpus` |
+| all              | `build_dir`, `unikraft`, `libs_dir`, `cross_compile`, `jobs`, `qemu`, `cpu_model`, `memory_mb`, `cpus` |
 | `QemuAarch64`    | `bootargs`                                                                  |
 | `XenHyperlaunch` | `xen`, `xen_bootargs`, `domu_memory_mb`, `domu_cpus`, `domu_bootargs`, `dom0_memory_mb`, `dom0_bootargs`, `dts_fragment` |
 

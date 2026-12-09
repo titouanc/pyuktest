@@ -197,6 +197,7 @@ class QemuArm64Platform(UnikraftMakePlatform):
     qemu: str = "qemu-system-aarch64"
     memory_mb: int = 2048
     cpus: int = 2
+    cpu_model: str = "max"
 
     arch: ClassVar[str] = "aarch64"
     # Boot the machine at EL2, to run a hypervisor
@@ -214,7 +215,7 @@ class QemuArm64Platform(UnikraftMakePlatform):
             "-machine",
             f"virt,virtualization={virtualization},gic-version=3",
             "-cpu",
-            "max",
+            self.cpu_model,
             "-smp",
             str(self.cpus),
             "-m",
