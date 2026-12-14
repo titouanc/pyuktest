@@ -29,10 +29,10 @@ platform = XenHyperlaunch(
 )
 
 
-def test_static_shared_memory_noseal():
-    image = platform.build(app.with_extra(defconfig=["# CONFIG_XEN_SHM_SEAL is not set"]))
+def test_static_shared_memory():
+    image = platform.build(app)
 
-    with platform.run(domus=[image]) as machine:
+    with platform.run(image=image) as machine:
         # Wait for application to be ready
         machine.console.expect("Got memory region 'shm'")
         # Write text into shared memory
@@ -42,5 +42,6 @@ def test_static_shared_memory_noseal():
 
 
 def test_static_shared_memory_sealed():
-    with platform.run(domus=[platform.build(app)]) as machine:
+    image = platform.build(app.with_extra(defconfig=["CONFIG_XEN_SHM_SEAL=y"]))
+    with platform.run(image=image) as machine:
         machine.console.expect(f"Unable to configure shm 'shm': {-errno.EPERM}")
